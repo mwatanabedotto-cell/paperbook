@@ -1,7 +1,7 @@
 // Copia en un solo archivo: la forma de pasar documentos y anotaciones entre
 // dispositivos sin configurar nada. Al cargarla se FUSIONA con lo que ya hay
 // (misma lógica que la sincronización), así que nunca borra trabajo.
-import { store, mergeAnn, emptyAnn } from './store.js';
+import { store, mergeAnn, emptyAnn, noContent } from './store.js';
 import { makeThumb } from './viewer.js';
 import { indexSoon } from './search.js';
 
@@ -12,11 +12,12 @@ const FIELDS = ['id', 'title', 'type', 'mime', 'folder', 'createdAt', 'updatedAt
 export async function exportBackup({ full }) {
   const entries = [];
   const blobs = [];
-  for (const d of store.visible()) {
+  const glos = store.docs.get('glossary');
+  for (const d of [...store.visible(), ...(glos && !glos.deleted ? [glos] : [])]) {
     const doc = {};
     for (const k of FIELDS) if (d[k] != null) doc[k] = d[k];
     let size = 0;
-    if (full && d.type !== 'canvas' && !d.noBlob) {
+    if (full && !noContent(d.type) && !d.noBlob) {
       const blob = await store.getBlob(d.id);
       if (blob) { size = blob.size; blobs.push(blob); }
     }
@@ -97,7 +98,7 @@ export async function mergeIncoming(meta, ann, blob) {
     indexSoon(L);
     return 'merged';
   }
-  if (meta.type !== 'canvas' && !blob) return 'missing';
+  if (!noContent(meta.type) && !blob) return 'missing';
   const d = { ...meta };
   if (blob) {
     await store.putBlob(id, blob);

@@ -15,6 +15,9 @@ sin servidor propio y sin paso de compilación.
 - **Edición en grupo**: compartir un documento, o crear un grupo de estudio de hasta 4 personas.
   Los trazos llegan al instante a las demás pantallas, se ve el trazo en curso y quién está en el
   documento. Se entra con un código de 6 cifras que alguien del grupo acepta.
+- **Glosario**: con la herramienta «Seleccionar texto» se selecciona un término de un PDF o página web
+  y se le añade una definición; aparece cada vez que se selecciona ese término en cualquier documento,
+  y los términos definidos quedan subrayados. Viaja con la sincronización de tus dispositivos.
 - **Búsqueda**: el buscador de la biblioteca encuentra palabras dentro de los PDF y páginas web (sin
   distinguir acentos ni mayúsculas) y abre el documento en la primera coincidencia. Dentro del visor,
   la lupa o Ctrl+F resalta y recorre los resultados. Los PDF escaneados (solo imagen) no tienen texto que buscar.
@@ -176,6 +179,8 @@ js/spaces.js                documentos compartidos y grupos de estudio
 js/backup.js                archivo de copia y fusión de documentos recibidos
 js/search.js                índice de texto para la búsqueda
 js/tts.js                   lectura en voz alta
+js/glossary.js              glosario (definiciones), guardado y sincronizado como un documento oculto
+js/defs.js                  selección de texto, ventanita de definición y marcas
 sw.js                       funcionamiento sin conexión
 vendor/pdfjs/               PDF.js 4.10 (Mozilla, licencia Apache 2.0)
 desktop/                    app de escritorio (Electron) para Windows y Linux

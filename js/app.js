@@ -4,6 +4,7 @@ import { Viewer, makeThumb } from './viewer.js';
 import { drive } from './drive.js';
 import { indexSoon, indexPending, searchContent } from './search.js';
 import { p2p } from './p2p.js';
+import { glossaryDialog } from './defs.js';
 import { spaces, me, MAX_MEMBERS, personHue } from './spaces.js';
 import { exportBackup, importBackup, deliver } from './backup.js';
 import { capture, fromHtmlFile, getProxy, setProxy, DEFAULT_PROXY } from './web.js';
@@ -153,6 +154,8 @@ function buildLib() {
     $tagRow,
     $grid, $file,
     el('p', { class: 'foot' },
+      el('a', { href: '#', onclick: (e) => { e.preventDefault(); glossaryDialog(); } }, 'Glosario'),
+      ' · ',
       el('a', { href: 'ayuda.html' }, 'Cómo se usa'),
       window.paperbookNative ? null : ' · ',
       window.paperbookNative ? null : el('a', { href: 'descargar.html' }, 'Descargar la app para Android, Windows y Linux')));

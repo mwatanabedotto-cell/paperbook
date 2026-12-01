@@ -2,7 +2,7 @@
 // Sirve tanto para emparejar tus propios dispositivos como para los grupos de estudio.
 // Un servidor público de señalización solo ayuda a que los dispositivos se encuentren;
 // los documentos viajan cifrados de un dispositivo a otro y no pasan por él.
-import { store, mergeAnn } from './store.js';
+import { store, mergeAnn, noContent } from './store.js';
 import { docSig, metaOf, mergeIncoming } from './backup.js';
 
 const CHUNK = 60_000;
@@ -328,7 +328,7 @@ export class Mesh {
         if (r.deleted) { if (L && !L.deleted && o.filter(L)) await this.deleteLocal(L); continue; }
         if (L?.deleted) continue;
         if (!L) {
-          if (r.hasBlob || r.type === 'canvas') this.sendJSON(c, { t: 'get', id: r.id, blob: !!r.hasBlob });
+          if (r.hasBlob || noContent(r.type)) this.sendJSON(c, { t: 'get', id: r.id, blob: !!r.hasBlob });
           continue;
         }
         if (!o.filter(L)) continue;
@@ -338,7 +338,7 @@ export class Mesh {
     } else if (m.t === 'get') {
       const L = store.docs.get(m.id);
       if (!L || L.deleted || !o.filter(L)) return;
-      const blob = m.blob && L.type !== 'canvas' && !L.noBlob ? await store.getBlob(L.id) : null;
+      const blob = m.blob && !noContent(L.type) && !L.noBlob ? await store.getBlob(L.id) : null;
       this.sendJSON(c, { t: 'doc', doc: metaOf(L), ann: await store.getAnn(L.id), blob: !!blob });
       if (blob) this.sendBlob(c, L.id, new Blob([blob], { type: L.mime || blob.type }));
     } else if (m.t === 'doc') {
@@ -390,7 +390,7 @@ export class Mesh {
     for (const d of store.docs.values()) {
       if (!this.o.filter(d)) continue;
       if (d.deleted) { docs.push({ id: d.id, deleted: true }); continue; }
-      docs.push({ id: d.id, type: d.type, hasBlob: d.type !== 'canvas' && !d.noBlob, sig: docSig(d, await store.getAnn(d.id)) });
+      docs.push({ id: d.id, type: d.type, hasBlob: !noContent(d.type) && !d.noBlob, sig: docSig(d, await store.getAnn(d.id)) });
     }
     return this.sendJSON(c, { t: 'index', docs });
   }

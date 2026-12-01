@@ -51,6 +51,9 @@ export function fold(str) {
   return { t, map };
 }
 
+/** Tipos de documento que no tienen archivo (PDF, imagen…), solo anotaciones. */
+export const noContent = (type) => type === 'canvas' || type === 'glossary';
+
 export const emptyAnn = () => ({ v: 1, strokes: {}, removed: {} });
 
 /** Une dos conjuntos de anotaciones: unión de trazos por id, menos los borrados. */
@@ -83,8 +86,9 @@ export const store = {
   on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   emit(type, detail) { for (const fn of listeners) fn(type, detail); },
 
+  /** Documentos de la biblioteca (el glosario es interno y no se muestra). */
   visible() {
-    return [...this.docs.values()].filter((d) => !d.deleted);
+    return [...this.docs.values()].filter((d) => !d.deleted && d.type !== 'glossary');
   },
 
   /** Guarda el documento. `local` = cambio que no hace falta subir a Drive. */

@@ -1,6 +1,6 @@
 // Sincronización con Google Drive (carpeta "Paperbook").
 // Usa el permiso mínimo "drive.file": la app solo ve los archivos que ella misma crea.
-import { store, mergeAnn, emptyAnn } from './store.js';
+import { store, noContent, mergeAnn, emptyAnn } from './store.js';
 import { makeThumb } from './viewer.js';
 import { indexSoon } from './search.js';
 import { GOOGLE_CLIENT_ID } from './config.js';
@@ -260,7 +260,7 @@ export const drive = {
       const rj = JSON.parse(await (await this.download(R.meta.id)).text());
       if (!L) {
         if (rj.doc.deleted) return;
-        L = { id, ...rj.doc, noBlob: rj.doc.type !== 'canvas', rev: 0, dirty: false };
+        L = { id, ...rj.doc, noBlob: !noContent(rj.doc.type), rev: 0, dirty: false };
         await store.putAnn(id, rj.ann || emptyAnn());
       } else {
         const wasDirty = L.dirty;
@@ -292,7 +292,7 @@ export const drive = {
     }
 
     // 3) contenido (PDF / imagen / HTML): se sube una vez, se descarga si falta
-    if (L.type !== 'canvas') {
+    if (!noContent(L.type)) {
       if (R.content && L.noBlob) {
         const blob = await this.download(R.content.id);
         const typed = blob.type === L.mime ? blob : new Blob([blob], { type: L.mime });

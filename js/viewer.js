@@ -4,6 +4,7 @@ import { store, newId, fold, foldText } from './store.js';
 import { drawStroke, hit, bounds } from './ink.js';
 import { icon, el, toast, menu, askText, askConfirm } from './ui.js';
 import { Reader, ttsSupported } from './tts.js';
+import { DefLayer, glossaryDialog } from './defs.js';
 
 const vend = (p) => new URL('../vendor/pdfjs/' + p, import.meta.url).href;
 pdfjs.GlobalWorkerOptions.workerSrc = vend('pdf.worker.min.mjs');
@@ -41,7 +42,7 @@ export async function makeThumb(type, blob) {
 }
 
 const TOOLS = [
-  ['hand', 'Mover / desplazar'], ['pen', 'Bolígrafo'], ['hl', 'Resaltador'], ['eraser', 'Borrador'],
+  ['hand', 'Mover / desplazar'], ['select', 'Seleccionar texto y ver definiciones'], ['pen', 'Bolígrafo'], ['hl', 'Resaltador'], ['eraser', 'Borrador'],
   ['line', 'Línea'], ['arrow', 'Flecha'], ['rect', 'Rectángulo'], ['ellipse', 'Elipse'], ['text', 'Texto'],
 ];
 const COLORS = ['#1b1b1f', '#d92d20', '#1f6feb', '#1a7f37', '#f08c00', '#8250df', '#ffd400', '#ff5fa2'];
@@ -184,6 +185,7 @@ export class Viewer {
     });
 
     await this.loadContent();
+    this.defs = new DefLayer(this);
     this.layout();
     this.refreshTools();
     this.updateUndo();
@@ -193,7 +195,7 @@ export class Viewer {
     st.addEventListener('pointermove', (e) => this.onMove(e), sig);
     st.addEventListener('pointerup', (e) => this.onUp(e), sig);
     st.addEventListener('pointercancel', (e) => this.onUp(e, true), sig);
-    st.addEventListener('contextmenu', (e) => { if (this.tool !== 'hand') e.preventDefault(); }, sig);
+    st.addEventListener('contextmenu', (e) => { if (this.tool !== 'hand' && this.tool !== 'select') e.preventDefault(); }, sig);
     this.$scroll.addEventListener('scroll', () => this.onScroll(), { ...sig, passive: true });
     this.$scroll.addEventListener('wheel', (e) => {
       if (!e.ctrlKey && !e.metaKey) return;
@@ -311,6 +313,7 @@ export class Viewer {
     this.pw = Math.round(Math.max(120, Math.min(cw - 16, 1000) * this.zoom));
     this.$stage.style.setProperty('--pw', this.pw + 'px');
     if (this.$bg) this.$bg.style.transform = `scale(${this.pw / WEB_W})`;
+    for (const p of this.pages) if (p.baseW) p.el.style.setProperty('--scale-factor', this.pw / p.baseW);
     this.$zoom.textContent = Math.round(this.zoom * 100) + '%';
     clearTimeout(this.rt);
     this.rt = setTimeout(() => { for (const p of this.pages) if (p.mounted) this.render(p); }, 140);
@@ -345,6 +348,7 @@ export class Viewer {
     p.el.append(p.ink);
     this.drawHits(p);
     this.drawTts(p);
+    this.defs?.drawMarks(p);
     this.render(p);
   }
 
@@ -354,7 +358,7 @@ export class Viewer {
     p.mounted = false;
     p.gen++;
     p.task?.cancel();
-    p.task = p.ink = p.bg = p.base = null;
+    p.task = p.ink = p.bg = p.base = p.tl = null;
     p.el.replaceChildren();
   }
 
@@ -382,6 +386,7 @@ export class Viewer {
       p.bg?.remove();
       p.bg = c;
       p.el.prepend(c);
+      this.defs?.textLayer(p, page, v1);
     } catch (e) {
       if (e?.name !== 'RenderingCancelledException') console.warn(e);
     }
@@ -460,7 +465,7 @@ export class Viewer {
   }
 
   onDown(e) {
-    if (e.target.closest('textarea') || this.tool === 'hand') return;
+    if (e.target.closest('textarea') || this.tool === 'hand' || this.tool === 'select') return;
     if (e.pointerType === 'touch') {
       const drawingWithFinger = this.cur?.type === 'touch';
       if (drawingWithFinger) { // segundo dedo: pasar a mover / zoom
@@ -917,7 +922,8 @@ export class Viewer {
     if (!found) this.$custom.value = c;
     this.$width.value = this.set.w;
     this.$stage.dataset.tool = this.tool;
-    this.$stage.style.touchAction = this.tool === 'hand' ? 'pan-x pan-y' : 'none';
+    this.$stage.style.touchAction = this.tool === 'hand' || this.tool === 'select' ? 'pan-x pan-y' : 'none';
+    if (this.tool !== 'select') { try { getSelection().removeAllRanges(); this.frame?.contentDocument?.getSelection()?.removeAllRanges(); } catch {} this.defs?.hide(); }
   }
 
   moreMenu(anchor) {
@@ -934,6 +940,7 @@ export class Viewer {
         icon: 'users', label: doc.space ? 'Compartido: invitar o ver participantes…' : 'Compartir o editar con otras personas…',
         onClick: () => this.opts.onShare(doc),
       },
+      { icon: 'book', label: 'Glosario (mis definiciones)…', onClick: () => glossaryDialog() },
       this.opts.onTags && {
         icon: 'tag', label: 'Etiquetas…' + (doc.tags?.length ? ` (${doc.tags.join(', ')})` : ''),
         onClick: () => this.opts.onTags(doc),
@@ -1038,6 +1045,7 @@ export class Viewer {
 
   async close() {
     this.reader?.close();
+    this.defs?.destroy();
     store.emit('view', { id: null });
     this.commitText();
     this.cancelStroke();
