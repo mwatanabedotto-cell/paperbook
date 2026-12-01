@@ -18,6 +18,8 @@ sin servidor propio y sin paso de compilación.
 - **Glosario**: con la herramienta «Seleccionar texto» se selecciona un término de un PDF o página web
   y se le añade una definición; aparece cada vez que se selecciona ese término en cualquier documento,
   y los términos definidos quedan subrayados. Viaja con la sincronización de tus dispositivos.
+- **PDF escaneados**: reconocimiento de texto (OCR) en el propio dispositivo con Tesseract, en español,
+  portugués o inglés. Las páginas reconocidas se pueden seleccionar, buscar, escuchar y definir.
 - **Búsqueda**: el buscador de la biblioteca encuentra palabras dentro de los PDF y páginas web (sin
   distinguir acentos ni mayúsculas) y abre el documento en la primera coincidencia. Dentro del visor,
   la lupa o Ctrl+F resalta y recorre los resultados. Los PDF escaneados (solo imagen) no tienen texto que buscar.
@@ -183,6 +185,8 @@ js/glossary.js              glosario (definiciones), guardado y sincronizado com
 js/defs.js                  selección de texto, ventanita de definición y marcas
 sw.js                       funcionamiento sin conexión
 vendor/pdfjs/               PDF.js 4.10 (Mozilla, licencia Apache 2.0)
+vendor/tesseract/           Tesseract.js 5.1 y modelos spa/por/eng (licencia Apache 2.0)
+js/ocr.js, js/ocrbar.js     reconocimiento de texto de PDF escaneados
 desktop/                    app de escritorio (Electron) para Windows y Linux
 android/                    proyecto del APK (Trusted Web Activity)
 .github/workflows/build.yml compila y publica los instaladores

@@ -4,12 +4,12 @@ let dbp;
 
 function open() {
   return (dbp ??= new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, 2);
+    const r = indexedDB.open(DB_NAME, 3);
     r.onupgradeneeded = () => {
       const d = r.result;
       const has = (n) => d.objectStoreNames.contains(n);
       if (!has('docs')) d.createObjectStore('docs', { keyPath: 'id' });
-      for (const n of ['blobs', 'ann', 'text']) if (!has(n)) d.createObjectStore(n);
+      for (const n of ['blobs', 'ann', 'text', 'ocr']) if (!has(n)) d.createObjectStore(n);
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -105,7 +105,7 @@ export const store = {
   async purgeDoc(id) {
     this.docs.delete(id);
     openAnn.delete(id);
-    await Promise.all(['docs', 'blobs', 'ann', 'text'].map((s) => idb.del(s, id)));
+    await Promise.all([...['docs', 'blobs', 'ann', 'text'].map((s) => idb.del(s, id)), this.delOcr(id)]);
   },
 
   getBlob: (id) => idb.get('blobs', id),
@@ -131,5 +131,16 @@ export const store = {
 
   getText: (id) => idb.get('text', id),
   putText: (id, pages) => idb.put('text', pages, id),
-  delText: (id) => idb.del('text', id),
+  async delText(id) {
+    await Promise.all([idb.del('text', id), this.delOcr(id)]);
+  },
+
+  // texto reconocido (OCR), por página: clave "id|página"
+  getOcr: (id, i) => idb.get('ocr', id + '|' + i),
+  putOcr: (id, i, data) => idb.put('ocr', data, id + '|' + i),
+  delOcr: (id) => idb.del('ocr', IDBKeyRange.bound(id + '|', id + '|\uffff')),
+  async ocrPages(id) {
+    const keys = await tx('ocr', 'readonly', (o) => o.getAllKeys(IDBKeyRange.bound(id + '|', id + '|\uffff')));
+    return new Set((keys || []).map((k) => +String(k).split('|')[1]));
+  },
 };

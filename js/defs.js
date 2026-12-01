@@ -62,16 +62,47 @@ export class DefLayer {
   // ---------- capa de texto de los PDF (para poder seleccionar) ----------
   async textLayer(p, page, v1) {
     if (p.tl || !p.mounted) return;
-    p.baseW = v1.width;
-    p.el.style.setProperty('--scale-factor', this.v.pw / v1.width);
     const div = el('div', { class: 'textLayer' });
     p.tl = div;
     p.el.append(div);
     try {
+      const c = await this.v.pageText(p.i);
+      if (p.tl !== div) return;
+      if (c.ocr) return this.ocrLayer(div, c);
+      page ||= await this.v.pdf.getPage(p.i + 1);
+      v1 ||= page.getViewport({ scale: 1 });
+      p.baseW = v1.width;
+      p.el.style.setProperty('--scale-factor', this.v.pw / v1.width);
       await new pdfjs.TextLayer({ textContentSource: await page.getTextContent(), container: div, viewport: v1 }).render();
     } catch (e) {
       console.warn('textLayer', e);
     }
+  }
+
+  /** Capa de texto invisible a partir del OCR: una palabra por elemento, en su sitio. */
+  ocrLayer(div, c) {
+    div.classList.add('ocr');
+    const ctx = (this.measure ||= document.createElement('canvas').getContext('2d'));
+    ctx.font = '100px sans-serif';
+    const segs = c.segs;
+    const frag = document.createDocumentFragment();
+    for (let k = 0; k < segs.length; k++) {
+      const s = segs[k], next = segs[k + 1];
+      const text = c.str.slice(s.s, s.s + s.n) + ' ';
+      // ancho hasta la palabra siguiente de la misma línea, para que la selección no deje huecos
+      const sameLine = next && Math.abs(next.y - s.y) < s.h * 0.6 && next.x > s.x;
+      const gw = sameLine ? next.x - s.x : s.w;
+      const fs = s.h * 0.92;
+      const mw = ctx.measureText(text).width / 100 * fs;
+      const span = document.createElement('span');
+      span.textContent = text;
+      span.style.left = s.x * 100 + '%';
+      span.style.top = `calc(var(--pw) * ${s.y})`;
+      span.style.fontSize = `calc(var(--pw) * ${fs})`;
+      span.style.transform = `scaleX(${mw > 0 ? gw / mw : 1})`;
+      frag.append(span);
+    }
+    div.append(frag);
   }
 
   // ---------- selección ----------

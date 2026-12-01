@@ -37,7 +37,16 @@ export async function extract(type, blob) {
 }
 
 let cache = null; // id → { pages, folded }
-const entry = (pages) => ({ pages, folded: pages.map(foldText) });
+const entry = (pages) => ({ pages, folded: pages.map((t) => foldText(t || '')) });
+
+/** Añade al índice el texto reconocido (OCR) de una página. */
+export async function setPageText(id, i, str) {
+  const pages = (await store.getText(id)) || [];
+  pages[i] = str;
+  for (let k = 0; k < pages.length; k++) pages[k] ??= '';
+  await store.putText(id, pages);
+  cache?.set(id, entry(pages));
+}
 
 async function indexDoc(d) {
   if (d.indexed || d.deleted || d.noBlob || !INDEXABLE.has(d.type)) return;

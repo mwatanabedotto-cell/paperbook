@@ -5,6 +5,8 @@ import { drawStroke, hit, bounds } from './ink.js';
 import { icon, el, toast, menu, askText, askConfirm } from './ui.js';
 import { Reader, ttsSupported } from './tts.js';
 import { DefLayer, glossaryDialog } from './defs.js';
+import { OcrBar } from './ocrbar.js';
+import { needsOcr, ocrText } from './ocr.js';
 
 const vend = (p) => new URL('../vendor/pdfjs/' + p, import.meta.url).href;
 pdfjs.GlobalWorkerOptions.workerSrc = vend('pdf.worker.min.mjs');
@@ -186,6 +188,11 @@ export class Viewer {
 
     await this.loadContent();
     this.defs = new DefLayer(this);
+    if (doc.type === 'pdf') {
+      this.ocr = new OcrBar(this);
+      root.insertBefore(this.ocr.$bar, this.$tools);
+      setTimeout(() => this.ocr?.detect(), 300);
+    }
     this.layout();
     this.refreshTools();
     this.updateUndo();
@@ -678,7 +685,7 @@ export class Viewer {
     const vp = page.getViewport({ scale: 1 });
     const tc = await page.getTextContent();
     let str = '';
-    const segs = [];
+    let segs = [];
     let eol = false, prev = null;
     for (const it of tc.items) {
       if (it.str) {
@@ -696,7 +703,14 @@ export class Viewer {
       }
       if (it.hasEOL) eol = true;
     }
-    c = { ...fold(str), str, segs };
+    // página escaneada: usar el texto reconocido (OCR), si lo hay
+    const pdfChars = str.replace(/\s/g, '').length;
+    let ocr = false;
+    if (needsOcr(pdfChars)) {
+      const o = await store.getOcr(this.doc.id, i);
+      if (o?.words?.length) ({ str, segs } = ocrText(o)), (ocr = true);
+    }
+    c = { ...fold(str), str, segs, pdfChars, ocr };
     this.textCache.set(i, c);
     return c;
   }
@@ -815,6 +829,19 @@ export class Viewer {
         h.style.height = `calc(var(--pw) * ${r.h})`;
         p.el.insertBefore(h, p.ink);
       }
+    }
+  }
+
+  /** Se reconoció el texto de una página: rehacer su capa de texto y sus marcas. */
+  ocrUpdated(i) {
+    this.textCache.delete(i);
+    for (const p of this.pages) {
+      if (p.i !== i || !p.mounted) continue;
+      p.tl?.remove();
+      p.tl = null;
+      this.defs?.pdfMarks.delete(p.key);
+      this.defs?.textLayer(p);
+      this.defs?.drawMarks(p);
     }
   }
 
@@ -941,6 +968,7 @@ export class Viewer {
         onClick: () => this.opts.onShare(doc),
       },
       { icon: 'book', label: 'Glosario (mis definiciones)…', onClick: () => glossaryDialog() },
+      doc.type === 'pdf' && { icon: 'scan', label: 'Reconocer texto de páginas escaneadas (OCR)…', onClick: () => this.ocr?.open() },
       this.opts.onTags && {
         icon: 'tag', label: 'Etiquetas…' + (doc.tags?.length ? ` (${doc.tags.join(', ')})` : ''),
         onClick: () => this.opts.onTags(doc),
@@ -1045,6 +1073,8 @@ export class Viewer {
 
   async close() {
     this.reader?.close();
+    this.closed = true;
+    this.ocr?.destroy();
     this.defs?.destroy();
     store.emit('view', { id: null });
     this.commitText();
