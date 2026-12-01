@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('paperbookNative', {
     token: (cfg) => ipcRenderer.invoke('oauth:token', cfg),
     logout: () => ipcRenderer.invoke('oauth:logout'),
   },
+  oauthWindow: (cfg) => ipcRenderer.invoke('oauth:window', cfg),
   fetch: (url) => ipcRenderer.invoke('net:fetch', url),
   takeOpenFiles: () => ipcRenderer.invoke('files:take'),
   onOpenFiles: (cb) => ipcRenderer.on('files:ready', () => cb()),

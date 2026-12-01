@@ -126,6 +126,29 @@ ipcMain.handle('oauth:token', async (_e, { clientId, clientSecret }) => {
 
 ipcMain.handle('oauth:logout', () => fs.rmSync(tokenFile(), { force: true }));
 
+// Dropbox y OneDrive: su página de inicio de sesión se abre en una ventana propia y, cuando
+// el servicio intenta volver a la dirección de retorno, se recoge el código sin cargarla.
+ipcMain.handle('oauth:window', (_e, { url, redirect }) => new Promise((resolve, reject) => {
+  if (!/^https:\/\//.test(String(url)) || !/^https:\/\//.test(String(redirect))) return reject(new Error('Dirección no válida'));
+  const w = new BrowserWindow({
+    width: 520, height: 720, parent: win || undefined, modal: !!win, autoHideMenuBar: true,
+    title: 'Iniciar sesión', webPreferences: { contextIsolation: true, sandbox: true, partition: 'oauth' },
+  });
+  let done = false;
+  const catchIt = (e, target) => {
+    if (done || !String(target).startsWith(redirect)) return;
+    done = true;
+    e.preventDefault();
+    resolve(target);
+    setImmediate(() => w.close());
+  };
+  w.webContents.on('will-redirect', catchIt);
+  w.webContents.on('will-navigate', catchIt);
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.on('closed', () => { if (!done) reject(new Error('Inicio de sesión cancelado.')); });
+  w.loadURL(url);
+}));
+
 // ---------- ventana ----------
 function createWindow() {
   win = new BrowserWindow({

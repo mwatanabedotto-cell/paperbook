@@ -1,7 +1,8 @@
 // Paperbook: biblioteca, importación y orquestación de la sincronización.
 import { store, newId, foldText } from './store.js';
 import { Viewer, makeThumb } from './viewer.js';
-import { drive } from './drive.js';
+import { cloud } from './cloud.js';
+import { redirectUri } from './oauth.js';
 import { indexSoon, indexPending, searchContent } from './search.js';
 import { p2p } from './p2p.js';
 import { glossaryDialog } from './defs.js';
@@ -158,6 +159,8 @@ function buildLib() {
       el('a', { href: '#', onclick: (e) => { e.preventDefault(); glossaryDialog(); } }, 'Glosario'),
       ' · ',
       el('a', { href: 'ayuda.html' }, 'Cómo se usa'),
+      ' · ',
+      el('a', { href: 'privacidad.html' }, 'Privacidad'),
       window.paperbookNative ? null : ' · ',
       window.paperbookNative ? null : el('a', { href: 'descargar.html' }, 'Descargar la app para Android, Windows y Linux')));
   for (const [id, label] of [['', 'Todos'], ...Object.entries(TYPES).map(([k, v]) => [k, v[0]])]) {
@@ -282,9 +285,9 @@ function cardMenu(anchor, d) {
       icon: 'trash', danger: true, label: 'Eliminar', onClick: async () => {
         const sp = spaces.get(d.space);
         const where = (sp ? ` También se eliminará para las personas de «${sp.name}».` : '') +
-          (drive.connected ? ' Se eliminará también de Google Drive y de tus otros dispositivos.' : '');
+          (cloud.connected ? ` Se eliminará también de ${cloud.label} y de tus otros dispositivos.` : '');
         if (!(await askConfirm('Eliminar documento', `«${d.title}» y sus anotaciones se eliminarán.${where}`))) return;
-        if (!d.drive?.metaId && !d.drive?.contentId && !p2p.paired && !d.space) return store.purgeDoc(d.id).then(renderLib);
+        if (!Object.values(d.cloud || {}).some((c) => c.metaRef || c.contentRef) && !p2p.paired && !d.space) return store.purgeDoc(d.id).then(renderLib);
         d.deleted = true;
         d.updatedAt = Date.now();
         d.thumb = null;
@@ -384,71 +387,131 @@ function webDialog(prefill = '') {
   });
 }
 
-// ---------- Google Drive ----------
+// ---------- sincronizar ----------
+let cloudRender = null;
+
 function renderDrive() {
-  const s = drive.state;
-  const text = s === 'off' && p2p.paired ? (p2p.online ? 'Conectado' : 'Emparejado') : {
-    off: 'Sincronizar', idle: 'Sincronizado', syncing: 'Sincronizando…', error: 'Error de Drive', auth: 'Reconectar Drive',
-  }[s];
+  const s = cloud.state;
+  const text = s === 'off'
+    ? (p2p.paired ? (p2p.online ? 'Conectado' : 'Emparejado') : 'Sincronizar')
+    : { idle: 'Sincronizado', syncing: 'Sincronizando…', error: 'Error al sincronizar', auth: 'Reconectar' }[s];
   $drive.innerHTML = icon('cloud') + `<span>${text}</span>`;
   $drive.dataset.state = s === 'off' && p2p.online ? 'idle' : s;
-  $drive.title = drive.message || (drive.lastSync ? 'Última sincronización: ' + new Date(drive.lastSync).toLocaleString('es') : 'Google Drive');
+  $drive.title = cloud.message || (cloud.connected
+    ? `${cloud.label}` + (cloud.lastSync ? ` · última sincronización: ${new Date(cloud.lastSync).toLocaleString('es')}` : '')
+    : 'Sincronizar');
+  cloudRender?.();
+}
+
+/** Elegir y conectar un servicio en la nube. */
+function cloudSection() {
+  const box = el('section', { class: 'cloudsec' });
+  const status = el('p', { class: 'hint', 'aria-live': 'polite' }, '');
+  let busy = false;
+  const run = async (fn, ok) => {
+    busy = true;
+    status.className = 'hint';
+    status.textContent = 'Conectando…';
+    try {
+      await fn();
+      status.textContent = ok || 'Sincronizado.';
+    } catch (e) {
+      status.textContent = e.message || String(e);
+      status.className = 'hint error';
+    }
+    busy = false;
+    draw();
+  };
+  const draw = () => {
+    const kids = [el('h3', {}, 'Sincronizar en la nube')];
+    if (cloud.connected) {
+      const P = cloud.P;
+      const bad = cloud.state === 'error' || cloud.state === 'auth';
+      kids.push(
+        el('p', {}, `Conectado a ${P.label}. Tus documentos y anotaciones se guardan en ${P.where} y llegan solos a tus otros dispositivos conectados a la misma cuenta.`),
+        el('p', { class: 'hint' + (bad ? ' error' : '') }, cloud.state === 'syncing' ? 'Sincronizando…'
+          : cloud.message || (cloud.lastSync ? 'Última sincronización: ' + new Date(cloud.lastSync).toLocaleString('es') : '')),
+        el('div', { class: 'row' },
+          cloud.state === 'auth'
+            ? el('button', { class: 'btn primary', disabled: busy, onclick: () => run(() => cloud.connect(P.id)) }, 'Reconectar')
+            : el('button', { class: 'btn primary', disabled: busy || cloud.state === 'syncing', onclick: () => run(() => cloud.sync()) }, 'Sincronizar ahora'),
+          el('button', { class: 'btn', onclick: () => {
+            cloud.disconnect();
+            toast(`${P.label} desconectado. Tus documentos siguen en este dispositivo.`);
+            draw();
+          } }, 'Desconectar')));
+    } else {
+      const list = Object.values(cloud.providers);
+      kids.push(
+        el('p', {}, 'Guarda tus documentos y anotaciones en tu propia nube y tenlos en todos tus dispositivos. Elige un servicio e inicia sesión con tu cuenta:'),
+        el('div', { class: 'clouds' }, ...list.map((P) => el('button', {
+          class: 'cloudbtn', disabled: !P.configured() || busy,
+          onclick: () => run(() => cloud.connect(P.id), `Conectado a ${P.label}.`),
+        }, el('span', { class: 'cloudic', html: icon('cloud') }),
+          el('span', { class: 'cloudname' }, P.label),
+          el('span', { class: 'hint' }, P.configured() ? 'Conectar' : 'Aún no disponible')))),
+        list.some((P) => !P.configured())
+          ? el('p', { class: 'hint' }, 'Los servicios «aún no disponibles» los activa una vez quien publica la app. Mientras tanto puedes emparejar tus dispositivos con un código (abajo).')
+          : null);
+    }
+    kids.push(status);
+    box.replaceChildren(...kids.filter(Boolean));
+  };
+  cloudRender = () => { if (!busy) draw(); };
+  draw();
+  return box;
+}
+
+/** Ajustes avanzados: proxy de páginas web y, para quien publica la app, sus identificadores. */
+function advancedSection() {
+  const native = !!window.paperbookNative;
+  const keyInput = (k, label, ph, type = 'text') => {
+    const input = el('input', { type, id: 'key-' + k, value: localStorage.getItem('pb.key.' + k) || '', placeholder: ph, autocomplete: 'off', spellcheck: 'false' });
+    return [el('label', { for: 'key-' + k }, label), input];
+  };
+  const proxy = el('input', { type: 'url', id: 'proxy', value: getProxy(), placeholder: 'vacío = sin proxy' });
+  const fields = [
+    ...(native ? keyInput('google-desktop', 'Google: ID de cliente (App de escritorio)', 'xxxx.apps.googleusercontent.com')
+      .concat(keyInput('google-desktop-secret', 'Google: secreto del cliente', 'GOCSPX-…', 'password'))
+      : keyInput('google', 'Google: ID de cliente (Aplicación web)', 'xxxx.apps.googleusercontent.com')),
+    ...keyInput('dropbox', 'Dropbox: App key', 'p. ej. a1b2c3d4e5f6g7h'),
+    ...keyInput('onedrive', 'OneDrive: ID de aplicación (cliente)', '00000000-0000-0000-0000-000000000000'),
+  ];
+  const uri = redirectUri();
+  return el('div', { class: 'advsec' },
+    native ? null : el('label', { for: 'proxy' }, 'Proxy para guardar páginas web'),
+    native ? null : proxy,
+    native ? null : el('p', { class: 'hint' }, `Recibe la dirección de las páginas que guardas. Predeterminado: ${DEFAULT_PROXY}`),
+    el('h3', {}, 'Para quien publica la app'),
+    el('p', { class: 'hint' }, 'Identificadores de cada servicio en la nube. Normalmente vienen incluidos en la app; aquí puedes probar con los tuyos. Dirección de retorno que debes registrar en Dropbox y OneDrive: ',
+      el('code', {}, uri), '. ',
+      el('a', { href: 'https://github.com/mwatanabedotto-cell/paperbook#sincronizar-en-la-nube', target: '_blank', rel: 'noopener' }, 'Cómo obtenerlos')),
+    ...fields,
+    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => {
+      if (!native) setProxy(proxy.value.trim());
+      for (const f of fields) if (f.tagName === 'INPUT') {
+        const k = f.id.slice(4), v = f.value.trim();
+        v ? localStorage.setItem('pb.key.' + k, v) : localStorage.removeItem('pb.key.' + k);
+      }
+      cloudRender?.();
+      toast('Ajustes guardados.');
+    } }, 'Guardar ajustes')));
 }
 
 function driveDialog() {
   return dialog('Sincronizar', (dlg, close) => {
-    const id = el('input', { type: 'text', value: drive.clientId, placeholder: 'xxxxxxxx.apps.googleusercontent.com', autocomplete: 'off', spellcheck: 'false' });
-    const proxy = el('input', { type: 'url', value: getProxy(), placeholder: 'vacío = sin proxy' });
-    const native = !!window.paperbookNative;
-    const secret = el('input', { type: 'password', value: drive.clientSecret, placeholder: 'GOCSPX-…', autocomplete: 'off' });
-    const status = el('p', { class: 'hint' + (drive.state === 'error' || drive.state === 'auth' ? ' error' : '') },
-      drive.connected
-        ? (drive.message || (drive.lastSync ? 'Conectado. Última sincronización: ' + new Date(drive.lastSync).toLocaleString('es') : 'Conectado.'))
-        : 'Tus documentos y anotaciones se guardan en la carpeta «Paperbook» de tu Drive y se sincronizan entre tu tablet y tu computadora.');
-    const run = async (fn) => {
-      status.classList.remove('error');
-      status.textContent = 'Conectando…';
-      try {
-        await fn();
-        status.textContent = 'Sincronizado correctamente.';
-        setTimeout(() => close(true), 900);
-      } catch (e) {
-        status.textContent = e.message || String(e);
-        status.classList.add('error');
-      }
+    const fold = (title, body, open) => {
+      const d = el('details', { class: 'adv' }, el('summary', {}, title), body);
+      d.open = !!open;
+      return d;
     };
     dlg.append(
-      status,
-      el('label', {}, native ? 'ID de cliente OAuth (tipo «App de escritorio»)' : 'ID de cliente OAuth de Google',
-        id),
-      native ? el('label', {}, 'Secreto del cliente', secret) : null,
-      el('p', { class: 'hint' }, native ? 'Se abrirá tu navegador para iniciar sesión; solo se hace una vez. ' : 'Solo se configura una vez. ',
-        el('a', { href: 'https://github.com/mwatanabedotto-cell/paperbook#sincronizar-con-google-drive', target: '_blank', rel: 'noopener' }, 'Cómo obtenerlo (5 minutos)')),
-      el('div', { class: 'row' },
-        el('button', {
-          class: 'btn primary', onclick: () => {
-            const changed = drive.clientId !== id.value.trim() || (native && drive.clientSecret !== secret.value.trim());
-            drive.clientId = id.value.trim();
-            if (native) drive.clientSecret = secret.value.trim();
-            run(() => (drive.connected && !changed && drive.state !== 'auth' ? drive.sync() : drive.connect()));
-          },
-        }, drive.connected ? 'Sincronizar ahora' : 'Conectar con Google'),
-        drive.connected ? el('button', { class: 'btn', onclick: () => { drive.disconnect(); close(null); toast('Drive desconectado. Tus documentos siguen en este dispositivo.'); } }, 'Desconectar') : null),
-      native ? null : el('hr'),
-      native ? null : el('label', {}, 'Proxy para guardar páginas web', proxy),
-      native ? null : el('p', { class: 'hint' }, `Recibe la dirección de las páginas que guardas. Predeterminado: ${DEFAULT_PROXY}`),
-      el('div', { class: 'row end' },
-        el('button', { class: 'btn', onclick: () => { setProxy(proxy.value.trim()); close(null); } }, 'Cerrar')));
-    // Drive automático queda plegado; arriba va la forma sencilla (archivo de copia).
-    for (const n of [...dlg.childNodes]) if (n.nodeType === 3) n.remove(); // append(null) deja texto «null»
-    const adv = el('details', { class: 'adv' }, el('summary', {}, 'Sincronización automática con Google Drive'));
-    adv.open = drive.connected;
-    const closeRow = dlg.lastElementChild;
-    adv.append(...[...dlg.children].slice(1, -1));
-    dlg.insertBefore(adv, closeRow);
-    const files = el('details', { class: 'adv' }, el('summary', {}, 'Pasar todo con un archivo de copia'), backupSection());
-    dlg.insertBefore(files, adv);
-    dlg.insertBefore(pairSection(dlg), files);
+      cloudSection(),
+      fold('Emparejar dispositivos con un código (sin cuenta)', pairSection(dlg), p2p.paired),
+      fold('Pasar todo con un archivo de copia', backupSection()),
+      fold('Ajustes avanzados', advancedSection()),
+      el('div', { class: 'row end' }, el('button', { class: 'btn', onclick: () => close(null) }, 'Cerrar')));
+    dlg.addEventListener('close', () => { cloudRender = null; });
   });
 }
 
@@ -954,10 +1017,10 @@ async function main() {
   await store.init();
   let rt;
   store.on((type) => {
-    if (type === 'change') drive.schedule();
+    if (type === 'change') cloud.schedule();
     if (type !== 'ann' && !viewer) { clearTimeout(rt); rt = setTimeout(renderLib, 60); }
   });
-  drive.onState = renderDrive;
+  cloud.onState = renderDrive;
   p2p.onState = () => { renderDrive(); pairRender?.(); };
   p2p.start().catch((e) => console.warn(e));
   let srt;
@@ -966,20 +1029,23 @@ async function main() {
     if (!viewer) { clearTimeout(srt); srt = setTimeout(renderLib, 80); }
   };
   spaces.start();
-  drive.init();
+  cloud.init();
+  const back = await cloud.resume(); // volver de iniciar sesión en Dropbox u OneDrive
+  if (back?.ok) toast(`Conectado a ${back.label}. Sincronizando…`, { ms: 5000 });
+  else if (back?.error) toast(`No se pudo conectar con ${back.label}: ${back.error}`, { error: true, ms: 8000 });
   addEventListener('hashchange', route);
   await route();
 
   indexPending(); // indexa el texto de documentos añadidos antes de existir la búsqueda
 
   // sincronización automática
-  if (drive.connected) drive.sync().catch(() => {});
-  addEventListener('online', () => drive.schedule(500));
+  if (cloud.connected && !back) cloud.sync().catch(() => {});
+  addEventListener('online', () => cloud.schedule(500));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - drive.lastSync > 120_000) drive.schedule(500);
+    if (document.visibilityState === 'visible' && Date.now() - cloud.lastSync > 120_000) cloud.schedule(500);
     else if (document.visibilityState === 'hidden') viewer?.flush();
   });
-  setInterval(() => drive.schedule(0), 5 * 60_000);
+  setInterval(() => cloud.schedule(0), 5 * 60_000);
 
   setupInstall();
   // app de escritorio: archivos abiertos con «Abrir con Paperbook»

@@ -1,6 +1,6 @@
 # Paperbook
 
-Guía para quien usa la app: [`ayuda.html`](ayuda.html) — publicada en <https://mwatanabedotto-cell.github.io/paperbook/ayuda.html>.
+Guía para quien usa la app: [`ayuda.html`](ayuda.html) · política de privacidad: [`privacidad.html`](privacidad.html) — publicada en <https://mwatanabedotto-cell.github.io/paperbook/ayuda.html>.
 
 Visor de documentos para tablet y computadora: guarda PDF, páginas web e imágenes, escribe encima
 como en un lienzo y sincroniza todo con tu Google Drive. Es una aplicación web instalable (PWA),
@@ -44,7 +44,7 @@ Google solo permite iniciar sesión desde una dirección `https://`, así que la
 2. Elige la rama que contiene estos archivos y la carpeta `/ (root)`. Guarda.
 3. En un par de minutos estará en `https://mwatanabedotto-cell.github.io/paperbook/`.
    (En repositorios privados, Pages requiere un plan de pago de GitHub.)
-4. En la tablet o computadora, abre esa dirección y pulsa **Instalar app** (arriba, junto a «Conectar Drive»).
+4. En la tablet o computadora, abre esa dirección y pulsa **Instalar app** (arriba, junto a «Sincronizar»).
    En iPad/iPhone: Safari → Compartir → «Añadir a pantalla de inicio».
 
 Instalada, se abre a pantalla completa con su propio icono, funciona sin conexión y, en computadora y
@@ -126,34 +126,59 @@ las anotaciones de ambos lados se conservan.
 La sección siguiente explica la sincronización automática, que es más cómoda pero requiere crear una
 credencial de Google una vez. Si pegas ese ID en `js/config.js`, en cada dispositivo bastará un toque.
 
-## Sincronizar con Google Drive
+## Sincronizar en la nube
 
-La app habla directamente con tu Drive, sin servidor intermedio. Para eso Google exige un
-«ID de cliente OAuth» propio, que se crea gratis una sola vez:
+En **Sincronizar** cada persona elige **Google Drive**, **Dropbox** u **OneDrive** e inicia sesión con su
+propia cuenta. No hay servidor intermedio: cada dispositivo habla directamente con la nube de su dueño.
+Cada documento son dos archivos en la carpeta de la app: el original (`.pdf`, `.html`, imagen) y
+`Título [id].paperbook.json` con sus datos y anotaciones, que se fusionan trazo a trazo.
 
-1. Entra en <https://console.cloud.google.com/> y crea un proyecto (por ejemplo «Paperbook»).
-2. **APIs y servicios → Biblioteca**: busca **Google Drive API** y pulsa **Habilitar**.
-3. **APIs y servicios → Pantalla de consentimiento de OAuth** (o «Google Auth Platform»): tipo **Externo**,
-   pon un nombre y tu correo. En **Usuarios de prueba**, añade tu propia cuenta de Google.
-4. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**.
-   En **Orígenes autorizados de JavaScript** añade `https://mwatanabedotto-cell.github.io`
-   (y `http://localhost:8000` si la usas en local).
-5. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`).
-6. En Paperbook pulsa **Conectar Drive**, pega el ID y pulsa **Conectar con Google**.
-   Repite este último paso en cada dispositivo, con el mismo ID.
+Para que un servicio aparezca disponible, **quien publica la app** debe registrarla una vez en ese
+servicio y poner el identificador en [`js/config.js`](js/config.js). Ninguno de estos valores es secreto.
+Mientras no estén, se pueden probar en **Sincronizar → Ajustes avanzados**. Dirección pública de la app
+(la que se registra como origen o dirección de retorno): `https://mwatanabedotto-cell.github.io/paperbook/`.
+Política de privacidad: `https://mwatanabedotto-cell.github.io/paperbook/privacidad.html`.
 
-**En la app de escritorio (Windows/Linux)** el inicio de sesión se hace en tu navegador y necesita
-otro tipo de credencial del mismo proyecto: **Credenciales → Crear credenciales → ID de cliente de
-OAuth → App de escritorio**. Copia el **ID de cliente** y el **secreto del cliente** y pégalos en
-«Conectar Drive». Solo se inicia sesión una vez. Al estar en el mismo proyecto, ve los mismos
-archivos que la tablet.
+### Google Drive → `GOOGLE_CLIENT_ID`
 
-La app pide el permiso mínimo (`drive.file`): solo puede ver los archivos que ella misma crea, no el
-resto de tu Drive. Por eso los PDF que ya tienes en Drive hay que añadirlos desde la app
-(«Añadir → Subir archivos»).
+1. En <https://console.cloud.google.com/> crea un proyecto «Paperbook».
+2. **APIs y servicios → Biblioteca**: habilita **Google Drive API**.
+3. **Google Auth Platform → Branding** (pantalla de consentimiento): nombre «Paperbook», correo de asistencia,
+   página principal `https://mwatanabedotto-cell.github.io/paperbook/`, política de privacidad
+   `https://mwatanabedotto-cell.github.io/paperbook/privacidad.html`, dominio autorizado `mwatanabedotto-cell.github.io`.
+4. **Audiencia**: tipo **Externo**. **Acceso a los datos**: añade el permiso `.../auth/drive.file`.
+5. **Clientes → Crear cliente → Aplicación web**. En **Orígenes autorizados de JavaScript** añade
+   `https://mwatanabedotto-cell.github.io`. Copia el **ID de cliente** → `GOOGLE_CLIENT_ID`.
+6. Para la app de escritorio: **Crear cliente → App de escritorio**. Copia ID y secreto →
+   `GOOGLE_DESKTOP_CLIENT_ID` y `GOOGLE_DESKTOP_CLIENT_SECRET` (en apps de escritorio Google no considera
+   secreto ese valor).
+7. **Audiencia → Publicar app** para pasar de «Prueba» (máximo 100 usuarios que hay que añadir a mano)
+   a «Producción». `drive.file` no es un permiso sensible, así que en principio no exige la revisión
+   larga de Google; si la pide, sigue sus pasos.
 
-En Drive, cada documento son dos archivos: el original (`.pdf`, `.html`, imagen) y un
-`.paperbook.json` con el título, la carpeta y las anotaciones.
+En la versión web y en el APK, Google no da sesiones largas a apps sin servidor: tras una hora sin
+reconectar, el botón muestra **Reconectar**. En la app de escritorio la sesión se renueva sola.
+
+### Dropbox → `DROPBOX_APP_KEY`
+
+1. En <https://www.dropbox.com/developers/apps> pulsa **Create app** → **Scoped access** → **App folder**.
+   Nombre: «Paperbook» (si está ocupado, otro; será el nombre de la carpeta).
+2. **Permissions**: marca `files.metadata.read`, `files.content.read` y `files.content.write` y pulsa **Submit**.
+3. **Settings → OAuth 2**: en **Redirect URIs** añade `https://mwatanabedotto-cell.github.io/paperbook/`.
+   **Allow public clients (Implicit Grant & PKCE)**: **Allow**.
+4. Copia la **App key** → `DROPBOX_APP_KEY`.
+5. En modo desarrollo la app admite hasta 500 usuarios; para más, **Apply for production** en la misma página.
+
+### OneDrive → `ONEDRIVE_CLIENT_ID`
+
+1. En <https://entra.microsoft.com> → **Aplicaciones → Registros de aplicaciones → Nuevo registro**.
+   Nombre «Paperbook». Tipos de cuenta: **cuentas de cualquier directorio organizativo y cuentas
+   personales de Microsoft**. URI de redirección: plataforma **Aplicación de página única (SPA)**,
+   `https://mwatanabedotto-cell.github.io/paperbook/`. Si te pide un directorio (tenant), créalo; es gratuito.
+2. **Permisos de API → Agregar → Microsoft Graph → Permisos delegados**: `Files.ReadWrite.AppFolder` y `offline_access`.
+3. Copia el **Id. de aplicación (cliente)** → `ONEDRIVE_CLIENT_ID`.
+
+Las cuentas de Microsoft renuevan la sesión de apps web durante un día; después, **Reconectar**.
 
 ## Guardar páginas web
 
@@ -175,7 +200,9 @@ js/app.js                   biblioteca, importación, navegación
 js/viewer.js                visor y herramientas de dibujo
 js/ink.js                   motor de tinta (dibujo y borrado de trazos)
 js/store.js                 almacenamiento local y fusión de anotaciones
-js/drive.js                 sincronización con Google Drive
+js/cloud.js                 sincronización en la nube (motor común)
+js/clouds/                  conectores de Google Drive, Dropbox y OneDrive
+js/oauth.js                 inicio de sesión con los servicios
 js/web.js                   captura de páginas web
 js/mesh.js                  conexión directa entre dispositivos (WebRTC) y sincronización
 js/p2p.js                   emparejar tus propios dispositivos

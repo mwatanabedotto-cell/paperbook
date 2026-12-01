@@ -494,3 +494,22 @@ button.choice:hover { border-color: var(--accent); }
 body.selmode #library { padding-bottom: 120px; }
 
 body.selmode .toasts { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+
+/* ---------- nube ---------- */
+.cloudsec { display: grid; gap: 10px; margin-bottom: 14px; }
+.cloudsec h3, .advsec h3 { margin: 0; font-size: 16px; }
+.cloudsec p { margin: 0; }
+.clouds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.cloudbtn {
+  display: grid; justify-items: center; gap: 4px; padding: 14px 8px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); color: var(--ink); text-align: center;
+}
+.cloudbtn:hover:not(:disabled) { border-color: var(--accent); }
+.cloudbtn:disabled { opacity: 0.55; cursor: default; }
+.cloudic { color: var(--accent); }
+.cloudic .ic { width: 26px; height: 26px; }
+.cloudname { font-weight: 600; }
+.advsec { display: grid; gap: 4px; }
+.advsec h3 { margin-top: 14px; }
+.advsec code { font-size: 12px; overflow-wrap: anywhere; }
+.adv > summary + * { margin-top: 10px; }

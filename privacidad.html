@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacidad de Paperbook</title>
+<meta name="description" content="Qué datos guarda Paperbook, dónde y cómo borrarlos.">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+/* Layout: one reading column with a jump list; each task is a short numbered sequence. */
+:root {
+  --bg: #f4f1ea; --surface: #fffdf8; --ink: #22201c; --muted: #6a6459; --line: #ddd6c8;
+  --accent: #1f5f8b; --accent-ink: #ffffff; --mark: #ffd400; --warn-bg: #fbf0d0; --warn-ink: #5c4300;
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191816; --surface: #24221f; --ink: #ece7dc; --muted: #a59e90; --line: #3b3833;
+    --accent: #86bfe3; --accent-ink: #0e1d27; --mark: #6b5a00; --warn-bg: #3a3013; --warn-ink: #f1dc9a;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body);
+  padding-block: calc(32px + env(safe-area-inset-top, 0px)) calc(56px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 36px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+header { display: grid; gap: 12px; }
+.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.brand { font: 600 17px/1 var(--display); color: var(--muted); text-decoration: none; }
+.top nav { display: flex; gap: 14px; font-size: 14.5px; }
+h1 { margin: 0; font: 600 clamp(32px, 7vw, 44px)/1.1 var(--display); letter-spacing: -0.015em; text-wrap: balance; }
+h1 mark { background: linear-gradient(transparent 58%, var(--mark) 58%, var(--mark) 92%, transparent 92%); color: inherit; padding: 0 0.06em; }
+.lead { margin: 0; max-width: 60ch; color: var(--muted); font-size: 17px; }
+
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.toc a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: 99px; background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14.5px;
+}
+.toc a:hover { border-color: var(--accent); }
+
+section { display: grid; gap: 14px; scroll-margin-top: 16px; }
+h2 { margin: 0; padding-top: 22px; border-top: 1px solid var(--line); font: 600 27px/1.2 var(--display); text-wrap: balance; }
+h3 { margin: 6px 0 0; font-size: 17px; }
+p { margin: 0; max-width: 64ch; }
+ol, ul { margin: 0; padding-left: 1.35em; display: grid; gap: 6px; max-width: 64ch; }
+li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+b { font-weight: 600; }
+kbd, code {
+  font: 0.88em var(--mono); background: var(--surface); border: 1px solid var(--line); border-radius: 5px;
+  padding: 1px 6px; overflow-wrap: anywhere;
+}
+.note { padding: 12px 14px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: 15px; max-width: 64ch; }
+.note a { color: inherit; }
+
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.card { display: grid; gap: 6px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.card h3 { margin: 0; }
+.card p { font-size: 15px; color: var(--muted); }
+.card .pick { font-size: 12.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); }
+
+details { border-bottom: 1px solid var(--line); padding: 10px 0; max-width: 64ch; }
+details:first-of-type { border-top: 1px solid var(--line); }
+summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+details > :not(summary) { margin-top: 8px; }
+
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 18px; display: grid; gap: 6px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <a class="brand" href="./">Paperbook</a>
+      <nav><a href="./">Abrir la app</a><a href="ayuda.html">Cómo se usa</a></nav>
+    </div>
+    <h1>Política de <mark>privacidad</mark></h1>
+    <p class="lead">Paperbook no tiene servidor propio ni cuentas: tus documentos se quedan en tus dispositivos y, si lo eliges, en tu propia nube. Última actualización: 1 de diciembre de 2026.</p>
+  </header>
+
+  <section id="resumen">
+    <h2>En pocas palabras</h2>
+    <ul>
+      <li>Paperbook <b>no recoge, no vende y no comparte</b> tus datos. No tiene publicidad ni estadísticas de uso.</li>
+      <li>Tus documentos, anotaciones, marcadores, etiquetas y definiciones se guardan <b>en tu dispositivo</b>.</li>
+      <li>Si conectas una nube (Google Drive, Dropbox u OneDrive), se guardan también <b>en tu propia cuenta</b> de ese servicio. Quien publica Paperbook no tiene acceso a ella.</li>
+    </ul>
+  </section>
+
+  <section id="nube">
+    <h2>Sincronización en la nube</h2>
+    <p>Solo si tú la activas. La app se conecta directamente desde tu dispositivo al servicio que elijas, con tu permiso, y pide el acceso más limitado posible:</p>
+    <ul>
+      <li><b>Google Drive</b>: permiso <code>drive.file</code>. Paperbook solo puede ver y modificar los archivos que ella misma crea (la carpeta «Paperbook»), no el resto de tu Drive.</li>
+      <li><b>Dropbox</b>: acceso de tipo «carpeta de la aplicación». Solo la carpeta «Aplicaciones/Paperbook».</li>
+      <li><b>OneDrive</b>: permiso <code>Files.ReadWrite.AppFolder</code>. Solo la carpeta «Aplicaciones/Paperbook».</li>
+    </ul>
+    <p>Los datos que se guardan allí son los tuyos: los archivos que añades (PDF, imágenes, páginas guardadas) y un archivo por documento con su título, carpeta, etiquetas y anotaciones. El permiso de acceso se guarda en tu dispositivo. Puedes desconectar la nube en <b>Sincronizar → Desconectar</b> y retirar el permiso desde la configuración de tu cuenta de Google, Dropbox o Microsoft. Borrar la carpeta de Paperbook en tu nube elimina esas copias.</p>
+    <p>El uso de la información recibida de las API de Google se ajusta a la <a href="https://developers.google.com/terms/api-services-user-data-policy">política de datos de usuario de los servicios de API de Google</a>, incluidos los requisitos de uso limitado.</p>
+  </section>
+
+  <section id="otros">
+    <h2>Otras funciones que usan internet</h2>
+    <ul>
+      <li><b>Emparejar dispositivos y grupos de estudio</b>: los dispositivos se encuentran a través de un servidor público de señalización (PeerJS), que ve identificadores técnicos de los dispositivos pero no los documentos. Los documentos viajan cifrados directamente entre los dispositivos. Quienes compartes un documento o un grupo ven el nombre que escribes y los documentos de ese grupo.</li>
+      <li><b>Guardar páginas web</b>: en la versión de navegador, si un sitio no permite la descarga directa, la dirección de la página pasa por un proxy público configurable (por defecto api.allorigins.win). Las apps de Windows y Linux descargan directamente.</li>
+      <li><b>Lectura en voz alta y reconocimiento de texto</b>: funcionan en tu dispositivo, con las voces del sistema y un reconocedor incluido en la app. No envían tus documentos a ningún sitio.</li>
+    </ul>
+  </section>
+
+  <section id="borrar">
+    <h2>Borrar tus datos</h2>
+    <ul>
+      <li>Eliminar un documento lo borra de tu dispositivo y, si están conectados, de tu nube y tus otros dispositivos.</li>
+      <li>Desinstalar la app o borrar los datos del sitio en el navegador elimina todo lo guardado en ese dispositivo.</li>
+    </ul>
+  </section>
+
+  <section id="contacto">
+    <h2>Contacto</h2>
+    <p>Para dudas sobre privacidad, abre una consulta en <a href="https://github.com/mwatanabedotto-cell/paperbook/issues">github.com/mwatanabedotto-cell/paperbook/issues</a>.</p>
+  </section>
+
+  <footer>
+    <p><a href="./">Abrir Paperbook</a> · <a href="ayuda.html">Cómo se usa</a> · <a href="descargar.html">Descargar la app</a></p>
+  </footer>
+</div>
+</body>
+</html>

@@ -278,37 +278,49 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
 
   <section id="sincronizar">
     <h2>7. Sincronizar tus dispositivos</h2>
-    <p>Pulsa <b>Sincronizar</b> en la biblioteca. Hay tres formas; la mayoría de las personas solo necesita la primera.</p>
+    <p>Pulsa <b>Sincronizar</b> en la biblioteca. Hay tres formas:</p>
     <div class="cards">
       <div class="card">
         <span class="pick">Recomendada</span>
+        <h3>En la nube</h3>
+        <p>Google Drive, Dropbox u OneDrive. Automática y con copia en tu cuenta, aunque el otro dispositivo esté apagado.</p>
+      </div>
+      <div class="card">
         <h3>Emparejar con un código</h3>
-        <p>Sin cuentas. Se sincroniza solo cuando los dos dispositivos tienen Paperbook abierto.</p>
+        <p>Sin cuentas. Se sincroniza cuando los dos dispositivos tienen Paperbook abierto a la vez.</p>
       </div>
       <div class="card">
         <h3>Archivo de copia</h3>
-        <p>Manual. Sirve si no puedes tener los dos abiertos a la vez, y como respaldo.</p>
-      </div>
-      <div class="card">
-        <h3>Google Drive</h3>
-        <p>Automática, pero requiere una configuración técnica previa. Pensada para quien administra la app.</p>
+        <p>Manual. Sirve como respaldo o para pasar todo de una vez.</p>
       </div>
     </div>
 
+    <h3>En la nube</h3>
+    <ol>
+      <li><b>Sincronizar</b> → elige <b>Google Drive</b>, <b>Dropbox</b> u <b>OneDrive</b>.</li>
+      <li>Inicia sesión con tu cuenta y acepta el permiso. Paperbook solo puede usar su propia carpeta, no el resto de tu nube.</li>
+      <li>Repite lo mismo en tus otros dispositivos <b>con la misma cuenta</b>. Desde entonces todo se sincroniza solo: al abrir la app, al hacer cambios y cada pocos minutos.</li>
+    </ol>
+    <ul>
+      <li>Tus documentos se guardan en «Paperbook» (Google Drive) o en «Aplicaciones/Paperbook» (Dropbox y OneDrive).</li>
+      <li>Si el botón de arriba dice <b>Reconectar</b>, tócalo y vuelve a conectar: la sesión del servicio caducó. Con Google Drive en la versión web o Android pasa más a menudo (Google limita la sesión a una hora), con Dropbox casi nunca.</li>
+      <li>Si un servicio aparece como «Aún no disponible», quien publica la app todavía no lo ha activado. Mientras tanto usa el emparejamiento.</li>
+    </ul>
+
     <h3>Emparejar con un código</h3>
     <ol>
-      <li>En el primer dispositivo: <b>Sincronizar → Mostrar un código</b>. Aparecen 6 cifras.</li>
-      <li>En el otro: <b>Sincronizar → Tengo un código</b>, escribe las cifras y pulsa <b>Conectar</b>.</li>
+      <li>En el primer dispositivo: <b>Sincronizar → Emparejar dispositivos → Mostrar un código</b>. Aparecen 6 cifras.</li>
+      <li>En el otro: <b>Sincronizar → Emparejar dispositivos → Tengo un código</b>, escribe las cifras y pulsa <b>Conectar</b>.</li>
       <li>En el primero, pulsa <b>Aceptar</b>.</li>
     </ol>
-    <p>Listo: los documentos, las anotaciones, las etiquetas, los cambios de nombre y los borrados pasan solos de uno a otro. El botón de arriba dice <b>Conectado</b> cuando están en contacto y <b>Emparejado</b> cuando el otro está cerrado; lo que hagas mientras tanto se envía cuando vuelvan a coincidir. Para sumar un tercer dispositivo usa <b>Añadir otro dispositivo</b>.</p>
-    <p class="note">Empareja solo tus propios dispositivos. Quien se empareje contigo verá y podrá cambiar todos tus documentos. Si alguien te pide un código, no lo aceptes. Para dejar de compartir: <b>Sincronizar → Desemparejar</b>.</p>
+    <p>Los documentos, las anotaciones, las etiquetas, los cambios de nombre y los borrados pasan solos de uno a otro mientras los dos están abiertos. Para sumar un tercer dispositivo usa <b>Añadir otro dispositivo</b>.</p>
+    <p class="note">Empareja solo tus propios dispositivos. Quien se empareje contigo verá y podrá cambiar todos tus documentos. Para dejar de compartir: <b>Desemparejar</b>.</p>
 
     <h3>Archivo de copia</h3>
     <ol>
-      <li><b>Sincronizar → Pasar todo con un archivo de copia → Guardar copia</b>. Elige <b>Copia completa</b> la primera vez; después basta con <b>Solo anotaciones</b>, que es un archivo pequeño.</li>
-      <li>Pasa el archivo al otro dispositivo: súbelo a tu Drive, envíatelo por correo o cópialo con un cable.</li>
-      <li>En el otro dispositivo: <b>Cargar copia</b> y elige el archivo. Se combina con lo que ya hay y no borra nada.</li>
+      <li><b>Sincronizar → Pasar todo con un archivo de copia → Guardar copia</b>. Elige <b>Copia completa</b> la primera vez; después basta con <b>Solo anotaciones</b>.</li>
+      <li>Pasa el archivo al otro dispositivo como quieras (nube, correo, cable).</li>
+      <li>En el otro: <b>Cargar copia</b> y elige el archivo. Se combina con lo que ya hay y no borra nada.</li>
     </ol>
   </section>
 
@@ -317,9 +329,10 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
     <ul>
       <li>Tus documentos se guardan <b>en tu dispositivo</b>, no en un servidor. Nadie más los ve.</li>
       <li>Cada persona tiene su propia biblioteca. Si varias personas usan la app, cada una ve solo lo suyo, salvo los documentos que compartan en un grupo.</li>
+      <li>Si conectas una nube, se guardan también en <b>tu propia cuenta</b> de Google Drive, Dropbox u OneDrive, en la carpeta de Paperbook.</li>
       <li>Al emparejar, los datos viajan cifrados directamente de un dispositivo al otro.</li>
     </ul>
-    <p class="note"><b>Importante:</b> si usas la app en el navegador y borras los datos de navegación, o desinstalas la app, se borran tus documentos de ese dispositivo. Mantén otro dispositivo emparejado o guarda de vez en cuando una <b>copia completa</b>.</p>
+    <p class="note"><b>Importante:</b> si usas la app en el navegador y borras los datos de navegación, o desinstalas la app, se borran tus documentos de ese dispositivo. Conecta una nube, mantén otro dispositivo emparejado o guarda de vez en cuando una <b>copia completa</b>. Más detalles en la <a href="privacidad.html">política de privacidad</a>.</p>
   </section>
 
   <section id="problemas">
@@ -355,7 +368,7 @@ footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line)
   </section>
 
   <footer>
-    <p><a href="./">Abrir Paperbook</a> · <a href="descargar.html">Descargar la app</a></p>
+    <p><a href="./">Abrir Paperbook</a> · <a href="descargar.html">Descargar la app</a> · <a href="privacidad.html">Privacidad</a></p>
   </footer>
 </div>
 </body>
