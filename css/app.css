@@ -457,3 +457,7 @@ button.choice:hover { border-color: var(--accent); }
 .tocitem span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tocitem .hint { white-space: nowrap; font-size: 13px; }
 .tocitem:disabled { opacity: 0.6; cursor: default; }
+
+/* con «Mover», los términos definidos se pueden tocar para ver su definición */
+.stage[data-tool="hand"] .defmark { pointer-events: auto; cursor: pointer; }
+.stage[data-tool="hand"] .defmark:hover { background: rgb(234 88 12 / 0.18); }

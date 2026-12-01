@@ -138,9 +138,9 @@ export class DefLayer {
     this.hide();
   }
 
-  /** Tocar un término marcado (sin seleccionar) muestra su definición. */
+  /** Tocar un término marcado muestra su definición (con «Mover» o con «Seleccionar texto»). */
   async onClick(e, fd) {
-    if (this.v.tool !== 'select') return;
+    if (this.v.tool !== 'select' && this.v.tool !== 'hand') return;
     const sel = (fd || document).getSelection();
     if (sel && !sel.isCollapsed) return;
     let key, x, y, toClient;
