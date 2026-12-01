@@ -975,6 +975,7 @@ export class Viewer {
       },
       { icon: 'book', label: 'Glosario (mis definiciones)…', onClick: () => glossaryDialog() },
       doc.type === 'pdf' && { icon: 'scan', label: 'Reconocer texto de páginas escaneadas (OCR)…', onClick: () => this.ocr?.open() },
+      this.opts.onFolder && { icon: 'folder', label: 'Mover a carpeta…' + (doc.folder ? ` (${doc.folder})` : ''), onClick: () => this.opts.onFolder(doc) },
       this.opts.onTags && {
         icon: 'tag', label: 'Etiquetas…' + (doc.tags?.length ? ` (${doc.tags.join(', ')})` : ''),
         onClick: () => this.opts.onTags(doc),

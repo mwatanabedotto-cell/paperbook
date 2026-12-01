@@ -13,7 +13,7 @@ import { icon, el, toast, menu, dialog, askText, askConfirm } from './ui.js';
 const $lib = document.getElementById('library');
 const $viewer = document.getElementById('viewer');
 const TYPES = { pdf: ['PDF', 'file'], web: ['Web', 'globe'], image: ['Imagen', 'image'], canvas: ['Lienzo', 'canvas'] };
-const ui = { type: '', folder: '', tag: '', space: '', q: '', raw: '', hits: new Map() };
+const ui = { type: '', folder: '', tag: '', space: '', sel: null, q: '', raw: '', hits: new Map() };
 let searchTimer, searchSeq = 0;
 let viewer = null;
 
@@ -90,6 +90,7 @@ function tagDialog(d) {
   });
 }
 
+const $selBtn = el('button', { class: 'chip selbtn', type: 'button', html: icon('ok') + '<span>Seleccionar</span>', onclick: () => (ui.sel ? exitSelect() : enterSelect()) });
 const $folder = el('select', { class: 'folder', 'aria-label': 'Carpeta', onchange: (e) => { ui.folder = e.target.value; renderLib(); } });
 const $drive = el('button', { class: 'btn drive', onclick: () => driveDialog() });
 const $groupsBtn = el('button', { class: 'btn groupsbtn', html: icon('users') + '<span>Grupos</span>', onclick: () => groupsDialog() });
@@ -150,7 +151,7 @@ function buildLib() {
         })),
       $install, $groupsBtn, $drive,
       el('button', { class: 'btn primary', html: icon('plus') + '<span>Añadir</span>', onclick: (e) => addMenu(e.currentTarget) })),
-    el('div', { class: 'filters' }, $chips, $folder),
+    el('div', { class: 'filters' }, $chips, $folder, $selBtn),
     $tagRow,
     $grid, $file,
     el('p', { class: 'foot' },
@@ -217,6 +218,11 @@ function renderLib() {
     return;
   }
   $grid.replaceChildren(...docs.map(card));
+  if (ui.sel) for (const id of [...ui.sel]) if (!store.docs.get(id) || store.docs.get(id).deleted) ui.sel.delete(id);
+  $selBar.hidden = !ui.sel || !!viewer;
+  $selBtn.setAttribute('aria-pressed', String(!!ui.sel));
+  if (ui.sel) $selCount.textContent = ui.sel.size ? `${ui.sel.size} ${ui.sel.size === 1 ? 'seleccionado' : 'seleccionados'}` : 'Toca para seleccionar';
+  document.body.classList.toggle('selmode', !!ui.sel);
 }
 
 function card(d) {
@@ -226,8 +232,14 @@ function card(d) {
     : el('div', { class: 'ph ' + d.type, html: icon(ic) });
   const hit = ui.q ? ui.hits.get(d.id) : null;
   const href = '#/d/' + d.id + (hit ? '?q=' + encodeURIComponent(ui.raw) : '');
-  const c = el('article', { class: 'card' },
-    el('a', { class: 'open', href, 'aria-label': 'Abrir ' + d.title },
+  const picked = ui.sel?.has(d.id);
+  const c = el('article', { class: 'card' + (ui.sel ? ' selecting' : '') + (picked ? ' picked' : ''), 'data-id': d.id,
+    oncontextmenu: (e) => { if (!ui.sel) { e.preventDefault(); enterSelect(d.id); } } },
+    ui.sel ? el('span', { class: 'check', 'aria-hidden': 'true', html: picked ? icon('ok') : '' }) : null,
+    el('a', {
+      class: 'open', href, 'aria-label': (ui.sel ? (picked ? 'Quitar de la selección ' : 'Seleccionar ') : 'Abrir ') + d.title,
+      onclick: (e) => { if (ui.sel) { e.preventDefault(); toggleSel(d.id); } },
+    },
       el('div', { class: 'thumb' }, thumb),
       el('div', { class: 'info' },
         el('h3', {}, d.title),
@@ -238,7 +250,7 @@ function card(d) {
         hit ? el('p', { class: 'snip' },
           el('strong', {}, `${hit.n} ${hit.n === 1 ? 'coincidencia' : 'coincidencias'}${d.type === 'pdf' ? ' · p. ' + (hit.page + 1) : ''}`),
           ' ' + hit.snip) : null)),
-    el('button', { class: 'ib kebab', title: 'Opciones', 'aria-label': 'Opciones de ' + d.title, html: icon('more'), onclick: (e) => cardMenu(e.currentTarget, d) }));
+    ui.sel ? null : el('button', { class: 'ib kebab', title: 'Opciones', 'aria-label': 'Opciones de ' + d.title, html: icon('more'), onclick: (e) => cardMenu(e.currentTarget, d) }));
   return c;
 }
 
@@ -253,15 +265,9 @@ function cardMenu(anchor, d) {
     { icon: 'users', label: d.space ? 'Compartido…' : 'Compartir…', onClick: () => shareDialog(d) },
     { icon: 'tag', label: 'Etiquetas…', onClick: () => tagDialog(d) },
     {
-      icon: 'folder', label: 'Mover a carpeta…', onClick: async () => {
-        const fs = [...new Set(store.visible().map((x) => x.folder).filter(Boolean))];
-        const v = await askText('Carpeta', {
-          value: d.folder || '', placeholder: 'p. ej. Cirugía',
-          hint: fs.length ? 'Carpetas existentes: ' + fs.join(', ') + '. Déjalo vacío para quitarla.' : 'Escribe un nombre para crear la carpeta.',
-        });
-        if (v != null) { d.folder = v; d.updatedAt = Date.now(); await store.saveDoc(d); }
-      },
+      icon: 'folder', label: 'Mover a carpeta…', onClick: () => folderDialog([d]),
     },
+    { icon: 'ok', label: 'Seleccionar varios…', onClick: () => enterSelect(d.id) },
     d.type !== 'canvas' && !d.noBlob && {
       icon: 'download', label: 'Descargar original', onClick: async () => {
         const blob = await store.getBlob(d.id);
@@ -665,6 +671,99 @@ async function shareDialog(doc) {
   });
 }
 
+// ---------- carpetas y selección de varios documentos ----------
+const folderList = () => {
+  const m = new Map();
+  for (const d of store.visible()) if (d.folder) m.set(d.folder, (m.get(d.folder) || 0) + 1);
+  return [...m].sort((a, b) => a[0].localeCompare(b[0], 'es'));
+};
+
+async function setFolder(docs, folder) {
+  const now = Date.now();
+  for (const d of docs) {
+    if ((d.folder || '') === folder) continue;
+    d.folder = folder;
+    d.updatedAt = now;
+    await store.saveDoc(d);
+  }
+}
+
+/** Elegir carpeta tocando una de la lista, o crear una nueva. */
+function folderDialog(docs) {
+  if (!docs.length) return;
+  const same = docs.every((d) => (d.folder || '') === (docs[0].folder || '')) ? docs[0].folder || '' : null;
+  const what = docs.length === 1 ? `«${docs[0].title}»` : `${docs.length} documentos`;
+  return dialog('Mover a carpeta', (dlg, close) => {
+    const done = async (folder) => {
+      await setFolder(docs, folder);
+      close(true);
+      toast(folder ? `${docs.length === 1 ? 'Movido' : 'Movidos'} a «${folder}».` : 'Quitado de la carpeta.');
+      exitSelect();
+    };
+    const row = (label, folder, count, ic) => el('div', { class: 'frow' + (same === folder ? ' cur' : '') },
+      el('button', { type: 'button', class: 'fpick', onclick: () => done(folder) },
+        el('span', { class: 'fic', html: icon(ic) }),
+        el('span', { class: 'fname' }, label),
+        count != null ? el('span', { class: 'hint' }, `${count}`) : null,
+        same === folder ? el('span', { class: 'fcur' }, 'actual') : null),
+      folder ? el('button', {
+        type: 'button', class: 'ib', title: 'Renombrar carpeta', 'aria-label': 'Renombrar la carpeta ' + label, html: icon('edit'),
+        onclick: async () => {
+          const name = (await askText('Renombrar carpeta', { value: folder, hint: 'Cambia el nombre para todos sus documentos.' }) || '').trim();
+          if (!name || name === folder) return;
+          await setFolder(store.visible().filter((d) => d.folder === folder), name);
+          if (ui.folder === folder) ui.folder = name;
+          close(null);
+          folderDialog(docs);
+        },
+      }) : null);
+    const name = el('input', { type: 'text', id: 'folder-new', placeholder: 'Nombre de la carpeta nueva', autocomplete: 'off', enterkeyhint: 'done' });
+    dlg.append(
+      el('p', { class: 'hint' }, `Toca la carpeta a la que quieres mover ${what}.`),
+      el('div', { class: 'flist' },
+        ...folderList().map(([f, n]) => row(f, f, n, 'folder')),
+        row('Sin carpeta', '', null, 'close')),
+      el('form', {
+        class: 'fnew',
+        onsubmit: (e) => { e.preventDefault(); const v = name.value.trim(); if (v) done(v); else name.focus(); },
+      }, name, el('button', { type: 'submit', class: 'btn primary', html: icon('plus') + '<span>Crear y mover</span>' })),
+      el('div', { class: 'row end' }, el('button', { type: 'button', class: 'btn', onclick: () => close(null) }, 'Cancelar')));
+  });
+}
+
+// modo selección: tocar tarjetas para marcar varias y moverlas juntas
+const $selCount = el('span', { class: 'selcount' }, '');
+const $selBar = el('div', { class: 'selbar', hidden: true, role: 'toolbar', 'aria-label': 'Documentos seleccionados' },
+  $selCount,
+  el('button', { class: 'btn', onclick: () => {
+    const shown = [...$grid.querySelectorAll('.card')].map((c) => c.dataset.id);
+    const all = shown.every((id) => ui.sel.has(id));
+    for (const id of shown) all ? ui.sel.delete(id) : ui.sel.add(id);
+    renderLib();
+  } }, 'Todos'),
+  el('button', { class: 'btn primary', html: icon('folder') + '<span>Mover a carpeta</span>', onclick: () => {
+    const docs = [...ui.sel].map((id) => store.docs.get(id)).filter((d) => d && !d.deleted);
+    if (!docs.length) return toast('Toca los documentos que quieres mover.');
+    folderDialog(docs);
+  } }),
+  el('button', { class: 'btn', onclick: () => exitSelect() }, 'Cancelar'));
+document.body.append($selBar);
+
+function enterSelect(id) {
+  ui.sel ||= new Set();
+  if (id) ui.sel.add(id);
+  renderLib();
+}
+function exitSelect() {
+  if (!ui.sel) return;
+  ui.sel = null;
+  renderLib();
+}
+function toggleSel(id) {
+  ui.sel.has(id) ? ui.sel.delete(id) : ui.sel.add(id);
+  renderLib();
+}
+
 let pairRender = null;
 
 /** Emparejar dispositivos con un código: sincronización directa, sin cuentas. */
@@ -800,12 +899,13 @@ async function route() {
     viewer = null;
     await v.close();
   }
+  if (id && ui.sel) { ui.sel = null; $selBar.hidden = true; document.body.classList.remove('selmode'); }
   if (id && !viewer) {
     const d = store.docs.get(id);
     if (!d || d.deleted) { location.hash = ''; return; }
     $lib.hidden = true;
     $viewer.hidden = false;
-    const v = (viewer = new Viewer($viewer, d, () => { if (viewer === v) { viewer = null; location.hash = ''; } }, { q, onTags: tagDialog, onShare: shareDialog, presence: (id) => spaces.presence(id) }));
+    const v = (viewer = new Viewer($viewer, d, () => { if (viewer === v) { viewer = null; location.hash = ''; } }, { q, onTags: tagDialog, onFolder: (doc) => folderDialog([doc]), onShare: shareDialog, presence: (id) => spaces.presence(id) }));
     try {
       await v.init();
       document.title = d.title + ' · Paperbook';

@@ -461,3 +461,36 @@ button.choice:hover { border-color: var(--accent); }
 /* con «Mover», los términos definidos se pueden tocar para ver su definición */
 .stage[data-tool="hand"] .defmark { pointer-events: auto; cursor: pointer; }
 .stage[data-tool="hand"] .defmark:hover { background: rgb(234 88 12 / 0.18); }
+
+/* ---------- carpetas ---------- */
+.flist { display: grid; gap: 6px; max-height: 46vh; overflow: auto; margin: 6px 0 12px; }
+.frow { display: flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding-right: 4px; }
+.frow.cur { border-color: var(--accent); }
+.fpick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 12px; border: 0; background: none; color: var(--ink); text-align: left; font-size: 15.5px; }
+.fpick:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); border-radius: 10px; }
+.fic { display: grid; place-items: center; color: var(--accent); flex: none; }
+.fname { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.fcur { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); }
+.fnew { display: flex; flex-wrap: wrap; gap: 8px; }
+.fnew input { flex: 1 1 200px; margin: 0 !important; }
+
+/* ---------- seleccionar varios ---------- */
+.chip.selbtn { display: inline-flex; align-items: center; gap: 6px; }
+.chip.selbtn .ic { width: 16px; height: 16px; }
+.card.selecting .open { cursor: pointer; }
+.card .check {
+  position: absolute; top: 10px; left: 10px; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px;
+  border-radius: 50%; border: 2px solid #fff; background: rgb(0 0 0 / 0.35); color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+.card.picked { outline: 3px solid var(--accent); outline-offset: -1px; }
+.card.picked .check { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.card .check .ic { width: 18px; height: 18px; stroke-width: 2.6; }
+.selbar {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px);
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+}
+.selcount { padding: 0 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+body.selmode #library { padding-bottom: 120px; }
+
+body.selmode .toasts { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }

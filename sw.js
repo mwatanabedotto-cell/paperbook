@@ -1,5 +1,5 @@
 // Service worker: deja la app disponible sin conexión.
-const CACHE = 'paperbook-v14';
+const CACHE = 'paperbook-v15';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon.svg',
   'js/app.js', 'js/store.js', 'js/ink.js', 'js/ui.js', 'js/viewer.js', 'js/drive.js', 'js/web.js', 'js/search.js', 'js/backup.js', 'js/config.js', 'js/p2p.js', 'js/mesh.js', 'js/spaces.js', 'js/glossary.js', 'js/defs.js', 'js/ocr.js', 'js/ocrbar.js', 'js/bookmarks.js', 'js/tts.js', 'vendor/peerjs/peerjs.min.js', 'descargar.html', 'ayuda.html',
