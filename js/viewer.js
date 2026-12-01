@@ -6,6 +6,7 @@ import { icon, el, toast, menu, askText, askConfirm } from './ui.js';
 import { Reader, ttsSupported } from './tts.js';
 import { DefLayer, glossaryDialog } from './defs.js';
 import { OcrBar } from './ocrbar.js';
+import { Bookmarks } from './bookmarks.js';
 import { needsOcr, ocrText } from './ocr.js';
 
 const vend = (p) => new URL('../vendor/pdfjs/' + p, import.meta.url).href;
@@ -101,11 +102,14 @@ export class Viewer {
     this.$zoom = el('button', { class: 'chip zoomctl', title: 'Ajustar al ancho', onclick: () => this.setZoom(1) }, '100%');
     this.$undo = b('undo', 'Deshacer', () => this.doUndo());
     this.$redo = b('redo', 'Rehacer', () => this.doRedo());
+    this.bm = new Bookmarks(this);
+    this.$bmBtn = b('bookmark', 'Marcadores', () => this.bm.open());
     this.$ttsBtn = ttsSupported ? b('speaker', 'Leer en voz alta', () => this.toggleTts()) : null;
     this.webWidth = WEB_W;
     const bar = el('header', { class: 'vbar' },
       b('back', 'Volver a la biblioteca', () => this.close()),
       this.$title, this.$people, this.$page,
+      this.$bmBtn,
       this.$ttsBtn,
       b('search', 'Buscar en el documento (Ctrl+F)', () => this.toggleFind(this.$find.hidden)),
       b('minus', 'Alejar', () => this.setZoom(this.zoom / 1.2), 'zoomctl'),
@@ -176,6 +180,7 @@ export class Viewer {
         const k = this.cur?.s ? this.cur.p.key : null;
         for (const p of this.pages) if (p.mounted && p.key !== k) this.redraw(p);
         if (k != null) this.rebase(k);
+        this.bm?.refresh();
       } else if (type === 'remoteLive') {
         const old = this.remoteLive.get(d.from);
         if (d.s && d.id === doc.id) this.remoteLive.set(d.from, { key: d.key, s: d.s });
@@ -356,6 +361,7 @@ export class Viewer {
     this.drawHits(p);
     this.drawTts(p);
     this.defs?.drawMarks(p);
+    this.bm?.drawRibbons(p);
     this.render(p);
   }
 
@@ -1036,6 +1042,7 @@ export class Viewer {
         if (this.pages[mid].el.offsetTop <= y) lo = mid; else hi = mid - 1;
       }
       this.curPage = lo;
+      this.bm?.updateButton();
       const web = this.doc.type === 'web';
       this.$page.hidden = web || (n === 1 && this.doc.type !== 'canvas');
       this.$page.textContent = `${lo + 1} / ${n}`;
@@ -1064,6 +1071,7 @@ export class Viewer {
     if (e.target.closest('input, textarea, dialog') && !(modF && !e.target.closest('dialog'))) return;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); this.toggleFind(true); }
+    else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); this.bm.add(); toast('Marcador añadido.'); }
     else if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? this.doRedo() : this.doUndo(); }
     else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.doRedo(); }
     else if (mod && (e.key === '+' || e.key === '=')) { e.preventDefault(); this.setZoom(this.zoom * 1.2); }
